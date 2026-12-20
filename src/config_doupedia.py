@@ -7,6 +7,11 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from encryption_key import (
+    DATA_ENCRYPTION_ENABLED as _DATA_ENCRYPTION_ENABLED,
+    DATA_ENCRYPTION_KEY as _DATA_ENCRYPTION_KEY,
+)
+
 
 # =============================================================================
 # PATH CONFIGURATION
@@ -118,6 +123,10 @@ class ConfigDoupedia:
     JWT_ALGORITHM = 'HS256'
     JWT_EXPIRATION_HOURS = int(os.environ.get('JWT_EXPIRATION_HOURS', 24))
     JWT_EXPIRATION_DELTA = timedelta(hours=JWT_EXPIRATION_HOURS)
+
+    # Data Encryption Settings (AES-256-GCM + Base64, cấu hình trực tiếp trong src/encryption_key.py)
+    DATA_ENCRYPTION_ENABLED = _DATA_ENCRYPTION_ENABLED
+    DATA_ENCRYPTION_KEY = _DATA_ENCRYPTION_KEY
     
     # API Settings
     API_PREFIX = '/api/v1'

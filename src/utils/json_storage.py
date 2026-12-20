@@ -6,6 +6,13 @@ from typing import Dict, List, Any, Optional
 from contextlib import contextmanager
 import threading
 
+from .crypto import (
+    is_encryption_enabled,
+    is_encrypted_envelope,
+    encrypt_json_data,
+    decrypt_json_data,
+)
+
 # Fixed-size re-entrant lock stripe pool for thread safety with O(1) constant memory usage
 _NUM_LOCK_STRIPES = 64
 _lock_stripes = [threading.RLock() for _ in range(_NUM_LOCK_STRIPES)]
@@ -32,29 +39,59 @@ class JSONStorage:
             lock.release()
     
     @classmethod
+    def is_file_encrypted(cls, filepath: str) -> bool:
+        """Check whether an existing JSON file on disk is stored in encrypted format."""
+        with cls.file_lock(filepath):
+            if not os.path.exists(filepath):
+                return False
+            try:
+                with open(filepath, 'r', encoding='utf-8') as f:
+                    raw_data = json.load(f)
+                return is_encrypted_envelope(raw_data)
+            except (json.JSONDecodeError, FileNotFoundError):
+                return False
+
+    @classmethod
     def read(cls, filepath: str) -> Dict:
-        """Read JSON file with lock"""
-        # Ensure directory exists
-        os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        """Read JSON file with lock. Automatically decrypts encrypted files and stays backward-compatible with plaintext JSON."""
+        dirpath = os.path.dirname(filepath)
+        if dirpath:
+            os.makedirs(dirpath, exist_ok=True)
         
         with cls.file_lock(filepath):
             if not os.path.exists(filepath):
                 return {}
             try:
                 with open(filepath, 'r', encoding='utf-8') as f:
-                    return json.load(f)
+                    raw_data = json.load(f)
             except (json.JSONDecodeError, FileNotFoundError):
                 return {}
+
+            if is_encrypted_envelope(raw_data):
+                return decrypt_json_data(raw_data)
+            return raw_data
     
     @classmethod
     def write(cls, filepath: str, data: Dict) -> None:
-        """Write JSON file with lock"""
-        # Ensure directory exists
-        os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        """Write JSON file with lock. Encrypts and Base64-encodes data when encryption is enabled."""
+        dirpath = os.path.dirname(filepath)
+        if dirpath:
+            os.makedirs(dirpath, exist_ok=True)
+
+        payload = encrypt_json_data(data) if is_encryption_enabled() else data
         
         with cls.file_lock(filepath):
-            with open(filepath, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
+            tmp_path = f"{filepath}.tmp.{os.getpid()}.{threading.get_ident()}"
+            try:
+                with open(tmp_path, 'w', encoding='utf-8') as f:
+                    json.dump(payload, f, indent=2, ensure_ascii=False)
+                os.replace(tmp_path, filepath)
+            finally:
+                if os.path.exists(tmp_path):
+                    try:
+                        os.remove(tmp_path)
+                    except OSError:
+                        pass
     
     @classmethod
     def update(cls, filepath: str, key: str, value: Any) -> None:

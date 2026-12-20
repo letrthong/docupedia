@@ -56,8 +56,8 @@ chmod +x start_docker.sh
 | Layer | Tech |
 |-------|------|
 | Frontend | React 18, Vite, Tailwind CSS, React-Quill |
-| Backend | Flask, PyJWT, bcrypt |
-| Database | JSON files (data/) |
+| Backend | Flask, PyJWT, bcrypt, cryptography (AES-256-GCM + Base64) |
+| Database | JSON files (data/) với mã hóa tự động khi lưu |
 | Deploy | Docker |
 
 ## Cấu trúc thư mục
@@ -66,8 +66,10 @@ chmod +x start_docker.sh
 docupedia/
 ├── src/                  # Flask backend
 │   ├── app.py           # Entry point
+│   ├── encryption_key.py # Khóa và cờ bật/tắt mã hóa dữ liệu
 │   ├── routes/          # API routes
 │   ├── services/        # Business logic
+│   ├── utils/           # JSONStorage, crypto (AES-256-GCM + Base64), validators
 │   └── middleware/      # Auth middleware
 ├── src-react/           # React frontend
 │   ├── pages/           # Page components
@@ -155,6 +157,11 @@ rm -rf data/*
 ```
 
 ## Changelog
+
+### v1.2.1 (2026-12-20)
+- ✅ **Mã hóa dữ liệu JSON (AES-256-GCM + Base64):** Tự động mã hóa và chuyển sang Base64 khi lưu qua `JSONStorage` (hỗ trợ ghi file an toàn atomic write).
+- ✅ **Tương thích ngược tự động:** File JSON cũ chưa mã hóa vẫn đọc bình thường và tự động được mã hóa khi lưu lại.
+- ✅ **Quản lý khóa tập trung:** Cấu hình trực tiếp `DATA_ENCRYPTION_ENABLED` và `DATA_ENCRYPTION_KEY` trong `src/encryption_key.py`.
 
 ### v1.2.0 (2026-06-26)
 - ✅ **Bình luận & Phản hồi đệ quy**: Tách biệt lưu trữ bình luận sang tệp JSON riêng, hỗ trợ luồng phản hồi lồng nhau đệ quy không giới hạn cấp độ.

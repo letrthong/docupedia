@@ -12,7 +12,7 @@ Dự án được xây dựng theo kiến trúc SPA (Single Page Application) s�
 - **Cấu trúc Cây Thư Mục (Tree Structure):** Quản lý tài liệu và thư mục lồng nhau trực quan, hỗ trợ CRUD (Tạo, Đổi tên, Di chuyển, Xóa).
 - **Trình Soạn Thảo Chuyên Nghiệp:** Tích hợp lõi **Quill.js v2**, hỗ trợ định dạng văn bản, chèn bảng, và tô màu cú pháp mã nguồn (Highlight.js).
 - **Giao Diện Thân Thiện (UI/UX):** Hỗ trợ chế độ Sáng/Tối (Dark/Light mode) mượt mà với Tailwind CSS, tích hợp hệ thống Modal và Toast Notification tối ưu.
-- **Lưu Trữ JSON Thread-safe:** Loại bỏ sự phụ thuộc vào các Database Engine phức tạp (MySQL/MongoDB). Dữ liệu được lưu trong các file `.json` với cơ chế khóa tệp (File Lock), an toàn trong môi trường đa luồng (Multi-threading).
+- **Lưu Trữ JSON Thread-safe & Mã Hóa Dữ Liệu:** Loại bỏ sự phụ thuộc vào các Database Engine phức tạp (MySQL/MongoDB). Dữ liệu lưu trong các file `.json` với cơ chế khóa tệp (File Lock) an toàn đa luồng, ghi file nguyên tử (atomic write) và **mã hóa AES-256-GCM + Base64** tự động khi lưu (tương thích ngược với các file JSON cũ chưa mã hóa).
 - **Phân Quyền Chi Tiết (RBAC):** Xác thực an toàn bằng JWT. Hỗ trợ phân quyền linh hoạt theo hành động (`view`, `create`, `edit`, `delete`, `manage`) cho từng thành viên trong các dự án khác nhau.
 - **Import / Export Dễ Dàng:** Cho phép nhập nội dung từ `.html` / `.txt` và xuất tài liệu đang soạn thảo tải xuống máy cá nhân.
 - **Tự Động Lưu (Auto-save):** Cơ chế định kỳ cập nhật trạng thái tài liệu để không thất thoát dữ liệu.
@@ -29,7 +29,8 @@ Dự án được xây dựng theo kiến trúc SPA (Single Page Application) s�
 - Python 3.x
 - **Flask** & **Flask-Blueprint** (Cung cấp RESTful APIs `/api/v1`)
 - PyJWT (Xác thực người dùng)
-- Werkzeug Security (Mã hóa mật khẩu bằng PBKDF2/Scrypt)
+- Werkzeug Security & bcrypt (Mã hóa mật khẩu)
+- Cryptography (Mã hóa dữ liệu lưu trữ bằng AES-256-GCM + Base64)
 
 ## 📂 Cấu trúc dự án
 
@@ -41,19 +42,27 @@ docupedia/
 ├── src/
 │   ├── app.py                 # File khởi chạy server Flask chính
 │   ├── config_doupedia.py     # Cấu hình đường dẫn, Secret Key, môi trường
+│   ├── encryption_key.py      # Cấu hình khóa và trạng thái mã hóa dữ liệu (AES-256-GCM)
 │   ├── uhes_restful_blueprint_doupedia.py # Blueprint tổng quản lý toàn bộ API
 │   ├── routes/                # Xử lý các API endpoint (auth, users, projects, documents,...)
 │   ├── services/              # Logic xử lý nghiệp vụ (business logic)
-│   ├── utils/                 # Các công cụ hỗ trợ (JSONStorage, validators, response formats)
+│   ├── utils/                 # Các công cụ hỗ trợ (JSONStorage, crypto, validators, response formats)
 │   └── static/                # Tệp build tĩnh của Frontend (index.html, js/, css/)
 └── README.md                  # Tài liệu hướng dẫn (File này)
 ```
+
+## 🔐 Mã hóa dữ liệu (Data Encryption)
+
+- Toàn bộ dữ liệu JSON qua `JSONStorage` được mã hóa bằng **AES-256-GCM** và chuyển sang chuỗi **Base64** (lưu dưới dạng JSON envelope) khi ghi xuống đĩa.
+- **Tương thích ngược:** Các tệp JSON cũ chưa mã hóa vẫn đọc bình thường; khi được lưu lại (save/update) sẽ tự động chuyển sang định dạng mã hóa Base64.
+- **Cấu hình khóa:** Khai báo trực tiếp tại `src/encryption_key.py` (`DATA_ENCRYPTION_ENABLED` và `DATA_ENCRYPTION_KEY`).
+  - *Lưu ý:* Sao lưu `DATA_ENCRYPTION_KEY` cẩn thận và không thay đổi khóa sau khi đã có dữ liệu mã hóa.
 
 ## 🚀 Hướng dẫn Cài đặt & Khởi chạy
 
 **1. Cài đặt các thư viện yêu cầu:**
 ```bash
-pip install flask pyjwt werkzeug
+pip install -r requirements.txt
 ```
 
 **2. Khởi chạy Server Backend:**
